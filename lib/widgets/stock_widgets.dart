@@ -54,6 +54,29 @@ class StockStatusPill extends StatelessWidget {
   }
 }
 
+// Pill kadaluarsa berwarna ungu muda: "Kadaluarsa" bila sudah lewat, atau sisa harinya.
+class ExpiryPill extends StatelessWidget {
+  const ExpiryPill(this.item, {super.key});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = item.daysToExpiry;
+    if (days == null) return const SizedBox.shrink();
+    final label = days < 0
+        ? 'Kadaluarsa'
+        : days == 0
+        ? 'Kadaluarsa hari ini'
+        : 'Exp $days hari';
+    return StatusPill(
+      label: label,
+      foreground: MochiTheme.expiry,
+      background: MochiTheme.expirySoft,
+    );
+  }
+}
+
 // Satu baris item: nama, kategori, batas minimum, jumlah stok, status, dan bar stok.
 class ItemTile extends StatelessWidget {
   const ItemTile({super.key, required this.item, this.onTap});
@@ -109,6 +132,10 @@ class ItemTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     StockStatusPill(item.status),
+                    if (item.kadaluarsa || item.segeraKadaluarsa) ...[
+                      const SizedBox(height: 3),
+                      ExpiryPill(item),
+                    ],
                   ],
                 ),
               ],
@@ -178,10 +205,7 @@ class HistoryTile extends StatelessWidget {
                 Text(
                   formatDateTime(record.time) +
                       (record.note.isNotEmpty ? ' · ${record.note}' : ''),
-                  style: const TextStyle(
-                    color: MochiTheme.muted,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: MochiTheme.muted, fontSize: 11),
                 ),
               ],
             ),
@@ -200,10 +224,7 @@ class HistoryTile extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 'Sisa: ${formatQuantity(record.stockAfter, record.unit)}',
-                style: const TextStyle(
-                  color: MochiTheme.muted,
-                  fontSize: 10,
-                ),
+                style: const TextStyle(color: MochiTheme.muted, fontSize: 10),
               ),
             ],
           ),

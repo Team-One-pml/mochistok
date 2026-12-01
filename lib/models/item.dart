@@ -19,6 +19,7 @@ class Item {
     required this.unit,
     required this.stock,
     required this.minimum,
+    this.expiryDate,
   });
 
   final int id;
@@ -29,11 +30,47 @@ class Item {
   final String unit;
   final double stock;
   final double minimum;
+  // Opsional: null berarti bahan ini tidak punya tanggal kadaluarsa.
+  final DateTime? expiryDate;
+
+  // Dianggap "segera kadaluarsa" bila sisa hari sebanyak ini atau kurang.
+  static const expiryWarningDays = 7;
+
+  static const _bulan = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt',
+    'Nov', 'Des',
+  ];
 
   StockStatus get status {
     if (stock <= 0) return StockStatus.habis;
     if (stock < minimum) return StockStatus.menipis;
     return StockStatus.aman;
+  }
+
+  // Sisa hari sampai kadaluarsa (negatif = sudah lewat). Null bila tanpa tanggal.
+  int? get daysToExpiry {
+    final e = expiryDate;
+    if (e == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return DateTime(e.year, e.month, e.day).difference(today).inDays;
+  }
+
+  bool get kadaluarsa {
+    final d = daysToExpiry;
+    return d != null && d < 0;
+  }
+
+  bool get segeraKadaluarsa {
+    final d = daysToExpiry;
+    return d != null && d >= 0 && d <= expiryWarningDays;
+  }
+
+  /// "8 Des 2026", atau "-" bila tanpa tanggal.
+  String get expiryLabel {
+    final e = expiryDate;
+    if (e == null) return '-';
+    return '${e.day} ${_bulan[e.month - 1]} ${e.year}';
   }
 
   // Panjang bar: penuh bila stok sudah 2x batas minimum.
@@ -50,6 +87,8 @@ class Item {
     String? unit,
     double? stock,
     double? minimum,
+    DateTime? expiryDate,
+    bool clearExpiry = false, // true = hapus tanggal kadaluarsa
   }) {
     return Item(
       id: id,
@@ -60,6 +99,7 @@ class Item {
       unit: unit ?? this.unit,
       stock: stock ?? this.stock,
       minimum: minimum ?? this.minimum,
+      expiryDate: clearExpiry ? null : (expiryDate ?? this.expiryDate),
     );
   }
 
@@ -73,6 +113,7 @@ class Item {
       'unit': unit,
       'stock': stock,
       'minimum': minimum,
+      'expiry_date': expiryDate?.toIso8601String(),
     };
   }
 
@@ -86,6 +127,7 @@ class Item {
       unit: json['unit'] as String? ?? '',
       stock: double.tryParse(json['stock'].toString()) ?? 0.0,
       minimum: double.tryParse(json['minimum'].toString()) ?? 0.0,
+      expiryDate: DateTime.tryParse(json['expiry_date']?.toString() ?? ''),
     );
   }
 }

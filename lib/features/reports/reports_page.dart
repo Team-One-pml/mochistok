@@ -6,6 +6,7 @@ import 'package:mochi_stok/models/stock_record.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 import 'package:mochi_stok/widgets/page_header.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
+import 'package:mochi_stok/features/reports/report_chart.dart';
 
 enum ReportPeriod {
   today('Hari ini'),
@@ -72,9 +73,9 @@ class _ReportsPageState extends State<ReportsPage> {
     };
   }
 
-  List<StockRecord> _filter(InventoryStore store) {
+  List<StockRecord> _filter(InventoryStore store, {bool ignorePeriod = false}) {
     return store.history.where((r) {
-      if (!_inPeriod(r.time)) return false;
+      if (!ignorePeriod && !_inPeriod(r.time)) return false;
       if (_direction != null && r.direction != _direction) return false;
       if (_categoryId != null) {
         final item = store.findById(r.itemId);
@@ -231,30 +232,23 @@ class _ReportsPageState extends State<ReportsPage> {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         children: [
           // Judul + tombol ekspor
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Expanded(
-                child: PageHeader(
-                  title: 'Laporan',
-                  subtitle: 'Rekap pencatatan stok masuk dan keluar',
+          PageHeader(
+            title: 'Laporan',
+            subtitle: 'Rekap stok masuk dan keluar',
+            icon: Icons.bar_chart_rounded,
+            trailing: FilledButton.icon(
+              onPressed: () => _openExportSheet(store, filtered.length),
+              icon: const Icon(Icons.file_download_outlined, size: 16),
+              label: const Text('Ekspor'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                onPressed: () => _openExportSheet(store, filtered.length),
-                icon: const Icon(Icons.file_download_outlined, size: 18),
-                label: const Text('Ekspor laporan'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 14),
 
@@ -383,26 +377,56 @@ class _ReportsPageState extends State<ReportsPage> {
           const SizedBox(height: 12),
 
           // Ringkasan
-          Row(
+          // Ringkasan: pita ungu selebar layar
+          Stack(
+            clipBehavior: Clip.none,
             children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.arrow_downward,
-                  color: MochiTheme.success,
-                  label: 'Stok masuk',
-                  value: totalMasuk,
-                ),
+              Positioned(
+                left: -20,
+                right: -20,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  color: const Color(0xFFCDB9F3),
+                ), // ungu agak tua
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.arrow_upward,
-                  color: MochiTheme.primary,
-                  label: 'Stok keluar',
-                  value: totalKeluar,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        icon: Icons.arrow_downward,
+                        color: MochiTheme.success,
+                        label: 'Stok masuk',
+                        value: totalMasuk,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _StatCard(
+                        icon: Icons.arrow_upward,
+                        color: MochiTheme.primary,
+                        label: 'Stok keluar',
+                        value: totalKeluar,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 22),
+
+          // Grafik
+          ReportChart(
+            records: _filter(store, ignorePeriod: true),
+            range: switch (_period) {
+              ReportPeriod.today ||
+              ReportPeriod.thisWeek => ReportChartRange.week,
+              ReportPeriod.thisMonth => ReportChartRange.month,
+              ReportPeriod.all => ReportChartRange.twoWeeks,
+            },
           ),
           const SizedBox(height: 20),
 
@@ -475,9 +499,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: MochiTheme.successSoft, // hijau muda
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: MochiTheme.border),
+        border: Border.all(color: MochiTheme.success.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

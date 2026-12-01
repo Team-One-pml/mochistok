@@ -11,10 +11,16 @@ abstract final class MochiTheme {
 
   // Warna tambahan yang sebelumnya ditulis berulang di home_page.dart
   static const Color border = Color(0xFFFFA9BA); // garis kartu bernuansa pink
-  static const Color softPink = Color(0xFFFFD8E0); // latar kartu/pill yang menonjol
+  static const Color softPink = Color(
+    0xFFFFD8E0,
+  ); // latar kartu/pill yang menonjol
   // Warna status "Aman"
   static const Color success = Color(0xFF2E7A4A);
   static const Color successSoft = Color(0xFFE0F2E6);
+
+  // Warna status "Kadaluarsa" (ungu muda)
+  static const Color expiry = Color(0xFF6D45C8);
+  static const Color expirySoft = Color(0xFFEBE1FA);
 
   // Tema terang menjadi sumber gaya dasar yang dipakai oleh seluruh aplikasi
   static ThemeData get light {

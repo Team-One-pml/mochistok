@@ -4,6 +4,7 @@ import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/data/inventory_store.dart';
 import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
+import 'package:mochi_stok/widgets/page_header.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
 
 class HomePage extends StatelessWidget {
@@ -19,6 +20,7 @@ class HomePage extends StatelessWidget {
     // Data diambil dari store, jadi otomatis ikut berubah saat stok dicatat.
     final store = InventoryScope.of(context);
     final lowItems = store.lowStockItems;
+    final expiring = store.expiringItems;
     final recent = store.history.take(3).toList();
 
     // SafeArea mencegah konten tertutup status bar; ListView membuat halaman bisa digulir.
@@ -26,24 +28,12 @@ class HomePage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         children: [
-          Text(
-            formatDateLong(DateTime.now()),
-            style: const TextStyle(
-              color: MochiTheme.primary,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+          PageHeader(
+            title: 'Halo, Admin',
+            subtitle: formatDateLong(DateTime.now()),
+            icon: Icons.storefront_outlined,
           ),
-          const SizedBox(height: 5),
-          const Text(
-            'Halo, Admin',
-            style: TextStyle(
-              color: MochiTheme.ink,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -60,6 +50,17 @@ class HomePage extends StatelessWidget {
                   title: 'Stok menipis',
                   // Kartu hanya menyala pink kalau memang ada yang menipis.
                   isHighlighted: lowItems.isNotEmpty,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SummaryCard(
+                  count: '${expiring.length}',
+                  title: 'Kadaluarsa',
+                  // Kartu menyala ungu muda kalau ada yang kadaluarsa / segera kadaluarsa.
+                  isHighlighted: expiring.isNotEmpty,
+                  foreground: MochiTheme.expiry,
+                  background: MochiTheme.expirySoft,
                 ),
               ),
             ],
@@ -94,6 +95,40 @@ class HomePage extends StatelessWidget {
               ],
             ),
           ),
+          if (expiring.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5EFFC), // ungu sangat muda
+                border: Border.all(
+                  color: MochiTheme.expiry.withValues(alpha: 0.25),
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Segera kadaluarsa',
+                    style: TextStyle(
+                      color: MochiTheme.expiry,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Divider(
+                    color: MochiTheme.expiry.withValues(alpha: 0.2),
+                    height: 8,
+                  ),
+                  ...withDividers([
+                    for (final item in expiring) _ExpiryTile(item: item),
+                  ]),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           MochiCard(
             child: Column(
@@ -151,11 +186,16 @@ class _SummaryCard extends StatelessWidget {
     required this.count,
     required this.title,
     required this.isHighlighted,
+    this.foreground = MochiTheme.primary,
+    this.background = MochiTheme.softPink,
   });
 
   final String count;
   final String title;
   final bool isHighlighted;
+  // Warna teks dan latar saat kartu menyala (default pink).
+  final Color foreground;
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +204,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         // Warna kartu berubah untuk menonjolkan informasi yang perlu diperhatikan.
-        color: isHighlighted ? MochiTheme.softPink : Colors.white,
+        color: isHighlighted ? background : Colors.white,
         border: isHighlighted ? null : Border.all(color: MochiTheme.border),
         borderRadius: BorderRadius.circular(13),
       ),
@@ -175,7 +215,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             count,
             style: TextStyle(
-              color: isHighlighted ? MochiTheme.primary : MochiTheme.ink,
+              color: isHighlighted ? foreground : MochiTheme.ink,
               fontSize: 22,
               fontWeight: FontWeight.w800,
               height: 1,
@@ -185,10 +225,49 @@ class _SummaryCard extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              color: isHighlighted ? MochiTheme.primary : MochiTheme.ink,
+              color: isHighlighted ? foreground : MochiTheme.ink,
               fontSize: 11,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// Satu baris bahan yang kadaluarsa / segera kadaluarsa.
+class _ExpiryTile extends StatelessWidget {
+  const _ExpiryTile({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: const TextStyle(
+                    color: MochiTheme.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${item.categoryName} · Kadaluarsa ${item.expiryLabel}',
+                  style: const TextStyle(color: MochiTheme.muted, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          ExpiryPill(item),
         ],
       ),
     );

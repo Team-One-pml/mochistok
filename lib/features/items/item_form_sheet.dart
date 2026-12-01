@@ -7,6 +7,25 @@ import 'package:mochi_stok/models/category.dart';
 import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/widgets/form_widgets.dart';
 
+// "8 Des 2026"
+String _formatExpiry(DateTime d) {
+  const bulan = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  return '${d.day} ${bulan[d.month - 1]} ${d.year}';
+}
+
 /// Form tambah/ubah item bahan baku (bottom sheet).
 class ItemFormSheet extends StatefulWidget {
   const ItemFormSheet({
@@ -32,6 +51,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
   late final TextEditingController _stock;
   late final TextEditingController _minimum;
   late int _categoryId;
+  DateTime? _expiry; // null = tanpa tanggal kadaluarsa
   bool _confirmDelete = false;
 
   bool get _isEdit => widget.item != null;
@@ -40,9 +60,12 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
   void initState() {
     super.initState();
     final item = widget.item;
-    _categoryId = item?.categoryId ??
+    _categoryId =
+        item?.categoryId ??
         widget.initialCategoryId ??
-        (widget.store.categories.isNotEmpty ? widget.store.categories.first.id : 1);
+        (widget.store.categories.isNotEmpty
+            ? widget.store.categories.first.id
+            : 1);
     _sku = TextEditingController(text: item?.sku ?? '');
     _name = TextEditingController(text: item?.name ?? '');
     _unit = TextEditingController(text: item?.unit ?? 'kg');
@@ -52,6 +75,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
     _minimum = TextEditingController(
       text: item == null ? '' : formatNumber(item.minimum),
     );
+    _expiry = item?.expiryDate;
   }
 
   @override
@@ -72,12 +96,26 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
     return null;
   }
 
+  Future<void> _pickExpiry() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expiry ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 10),
+    );
+    if (picked != null && mounted) setState(() => _expiry = picked);
+  }
+
   Future<void> _dialogAddCategory() async {
     final catController = TextEditingController();
     final newCat = await showDialog<Category?>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tambah Kategori Baru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Tambah Kategori Baru',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         content: TextField(
           controller: catController,
           autofocus: true,
@@ -123,15 +161,19 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
     final categoryName = cat?.name ?? 'Bahan Utama';
 
     if (_isEdit) {
-      widget.store.updateItem(widget.item!.copyWith(
-        sku: sku,
-        name: name,
-        categoryId: _categoryId,
-        categoryName: categoryName,
-        unit: unit,
-        stock: stock,
-        minimum: minimum,
-      ));
+      widget.store.updateItem(
+        widget.item!.copyWith(
+          sku: sku,
+          name: name,
+          categoryId: _categoryId,
+          categoryName: categoryName,
+          unit: unit,
+          stock: stock,
+          minimum: minimum,
+          expiryDate: _expiry,
+          clearExpiry: _expiry == null,
+        ),
+      );
       Navigator.of(context).pop(('Perubahan disimpan', _categoryId));
     } else {
       widget.store.addItem(
@@ -141,6 +183,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
         unit: unit,
         stock: stock,
         minimum: minimum,
+        expiryDate: _expiry,
       );
       Navigator.of(context).pop(('Bahan baru ditambahkan', _categoryId));
     }
@@ -206,7 +249,10 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                   TextButton.icon(
                     onPressed: _dialogAddCategory,
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('+ Kategori Baru', style: TextStyle(fontSize: 12)),
+                    label: const Text(
+                      '+ Kategori Baru',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     style: TextButton.styleFrom(
                       foregroundColor: MochiTheme.primary,
                       padding: EdgeInsets.zero,
@@ -218,13 +264,18 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
               ),
               const SizedBox(height: 4),
               DropdownButtonFormField<int>(
-                value: categories.any((c) => c.id == _categoryId) ? _categoryId : (categories.isNotEmpty ? categories.first.id : null),
+                value: categories.any((c) => c.id == _categoryId)
+                    ? _categoryId
+                    : (categories.isNotEmpty ? categories.first.id : null),
                 isExpanded: true,
                 items: [
                   for (final cat in categories)
                     DropdownMenuItem(
                       value: cat.id,
-                      child: Text(cat.name, style: const TextStyle(fontSize: 13)),
+                      child: Text(
+                        cat.name,
+                        style: const TextStyle(fontSize: 13),
+                      ),
                     ),
                 ],
                 onChanged: (id) {
@@ -235,15 +286,20 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
               const FieldLabel('Kode / SKU (Opsional)'),
               TextFormField(
                 controller: _sku,
-                decoration: const InputDecoration(hintText: 'Contoh: MCH-TPG-KETAN-500G'),
+                decoration: const InputDecoration(
+                  hintText: 'Contoh: MCH-TPG-KETAN-500G',
+                ),
               ),
               const SizedBox(height: 12),
               const FieldLabel('Nama Bahan'),
               TextFormField(
                 controller: _name,
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Nama bahan wajib diisi.' : null,
-                decoration: const InputDecoration(hintText: 'Contoh: Tepung Ketan'),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Nama bahan wajib diisi.'
+                    : null,
+                decoration: const InputDecoration(
+                  hintText: 'Contoh: Tepung Ketan',
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -256,8 +312,9 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                         const FieldLabel('Stok Awal'),
                         TextFormField(
                           controller: _stock,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           inputFormatters: [decimalFormatter],
                           validator: (v) => _validateNumber(v, 'Stok awal'),
                           decoration: const InputDecoration(hintText: '0'),
@@ -273,8 +330,9 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                         const FieldLabel('Batas Minimum'),
                         TextFormField(
                           controller: _minimum,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           inputFormatters: [decimalFormatter],
                           validator: (v) => _validateNumber(v, 'Batas minimum'),
                           decoration: const InputDecoration(hintText: '0'),
@@ -290,14 +348,53 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                         const FieldLabel('Satuan'),
                         TextFormField(
                           controller: _unit,
-                          validator: (v) =>
-                              (v == null || v.trim().isEmpty) ? 'Wajib diisi.' : null,
-                          decoration: const InputDecoration(hintText: 'kg / pack'),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Wajib diisi.'
+                              : null,
+                          decoration: const InputDecoration(
+                            hintText: 'kg / pack',
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              const FieldLabel('Tanggal Kadaluarsa (Opsional)'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickExpiry,
+                      icon: const Icon(Icons.event_outlined, size: 18),
+                      label: Text(
+                        _expiry == null
+                            ? 'Pilih tanggal'
+                            : _formatExpiry(_expiry!),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        foregroundColor: MochiTheme.ink,
+                        side: const BorderSide(color: MochiTheme.outline),
+                        alignment: Alignment.centerLeft,
+                      ),
+                    ),
+                  ),
+                  if (_expiry != null)
+                    IconButton(
+                      tooltip: 'Hapus tanggal',
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => setState(() => _expiry = null),
+                    ),
+                ],
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'Peringatan ungu muncul ${Item.expiryWarningDays} hari sebelum tanggal ini.',
+                  style: TextStyle(color: MochiTheme.muted, fontSize: 11),
+                ),
               ),
               const SizedBox(height: 18),
               FilledButton(

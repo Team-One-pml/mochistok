@@ -8,7 +8,8 @@ import 'package:mochi_stok/services/stock_service.dart';
 /// Sumber data tunggal untuk seluruh aplikasi.
 /// Fokus 100% pada Inventaris Bahan Baku Mochi dengan dukungan Multi-Kategori Dinamis.
 class InventoryStore extends ChangeNotifier {
-  InventoryStore({StockService? service}) : _service = service ?? StockService() {
+  InventoryStore({StockService? service})
+    : _service = service ?? StockService() {
     _initialize();
   }
 
@@ -31,6 +32,15 @@ class InventoryStore extends ChangeNotifier {
   }
 
   double _ratio(Item item) => item.minimum <= 0 ? 1 : item.stock / item.minimum;
+
+  /// Bahan yang sudah kadaluarsa atau segera kadaluarsa, paling mendesak di atas.
+  List<Item> get expiringItems {
+    final list = _items
+        .where((i) => i.kadaluarsa || i.segeraKadaluarsa)
+        .toList();
+    list.sort((a, b) => a.daysToExpiry!.compareTo(b.daysToExpiry!));
+    return list;
+  }
 
   Item? findById(int? id) {
     if (id == null) return null;
@@ -56,7 +66,8 @@ class InventoryStore extends ChangeNotifier {
     if (savedCategories != null && savedCategories.isNotEmpty) {
       _categories.clear();
       _categories.addAll(savedCategories);
-      _nextCategoryId = _categories.map((c) => c.id).reduce((a, b) => a > b ? a : b) + 1;
+      _nextCategoryId =
+          _categories.map((c) => c.id).reduce((a, b) => a > b ? a : b) + 1;
     } else {
       _loadDefaultCategories();
       await _service.saveCategories(_categories);
@@ -106,18 +117,22 @@ class InventoryStore extends ChangeNotifier {
     required String unit,
     required double stock,
     required double minimum,
+    DateTime? expiryDate,
   }) {
     final cat = findCategoryById(categoryId);
-    _items.add(Item(
-      id: _nextId++,
-      sku: sku,
-      name: name,
-      categoryId: categoryId,
-      categoryName: cat?.name ?? 'Bahan Utama',
-      unit: unit,
-      stock: stock,
-      minimum: minimum,
-    ));
+    _items.add(
+      Item(
+        id: _nextId++,
+        sku: sku,
+        name: name,
+        categoryId: categoryId,
+        categoryName: cat?.name ?? 'Bahan Utama',
+        unit: unit,
+        stock: stock,
+        minimum: minimum,
+        expiryDate: expiryDate,
+      ),
+    );
     _service.saveItems(_items);
     notifyListeners();
   }
@@ -197,22 +212,112 @@ class InventoryStore extends ChangeNotifier {
 
   void _loadDefaultCategories() {
     _categories.addAll(const [
-      Category(id: 1, name: 'Bahan Utama', description: 'Tepung, gula, dan bahan adonan inti'),
-      Category(id: 2, name: 'Topping & Isian', description: 'Selai, cokelat, kacang, dan filling'),
-      Category(id: 3, name: 'Packaging', description: 'Mika, cup, kotak kemasan'),
+      Category(
+        id: 1,
+        name: 'Bahan Utama',
+        description: 'Tepung, gula, dan bahan adonan inti',
+      ),
+      Category(
+        id: 2,
+        name: 'Topping & Isian',
+        description: 'Selai, cokelat, kacang, dan filling',
+      ),
+      Category(
+        id: 3,
+        name: 'Packaging',
+        description: 'Mika, cup, kotak kemasan',
+      ),
     ]);
   }
 
   void _loadSeedItems() {
-    _items.addAll(const [
-      Item(id: 1, sku: 'MCH-TPG-KETAN-500G', name: 'Tepung Ketan Bola', categoryId: 1, categoryName: 'Bahan Utama', unit: 'kg', stock: 12, minimum: 10),
-      Item(id: 2, sku: 'MCH-GLA-PASIR-1KG', name: 'Gula Pasir', categoryId: 1, categoryName: 'Bahan Utama', unit: 'kg', stock: 4, minimum: 5),
-      Item(id: 3, sku: 'MCH-TPG-MZNA-1KG', name: 'Tepung Maizena', categoryId: 1, categoryName: 'Bahan Utama', unit: 'kg', stock: 5, minimum: 3),
-      Item(id: 4, sku: 'TOP-CKL-FILL-5KG', name: 'Coklat Filling', categoryId: 2, categoryName: 'Topping & Isian', unit: 'kg', stock: 6.5, minimum: 4),
-      Item(id: 5, sku: 'TOP-SEL-STRWB-1KG', name: 'Selai Strawberry', categoryId: 2, categoryName: 'Topping & Isian', unit: 'kg', stock: 2, minimum: 3),
-      Item(id: 6, sku: 'TOP-NUT-JAR-350G', name: 'Nutella Jar 350g', categoryId: 2, categoryName: 'Topping & Isian', unit: 'gram', stock: 700, minimum: 1000),
-      Item(id: 7, sku: 'PCK-MKA-6A-PCK', name: 'Mika 6A', categoryId: 3, categoryName: 'Packaging', unit: 'pack', stock: 25, minimum: 20),
-      Item(id: 8, sku: 'PCK-CUP-25ML-PCK', name: 'Cup Mika 25ml', categoryId: 3, categoryName: 'Packaging', unit: 'pack', stock: 8, minimum: 15),
+    DateTime dalam(int hari) => DateTime.now().add(Duration(days: hari));
+
+    _items.addAll([
+      Item(
+        id: 1,
+        sku: 'MCH-TPG-KETAN-500G',
+        name: 'Tepung Ketan Bola',
+        categoryId: 1,
+        categoryName: 'Bahan Utama',
+        unit: 'kg',
+        stock: 12,
+        minimum: 10,
+        expiryDate: dalam(120),
+      ),
+      Item(
+        id: 2,
+        sku: 'MCH-GLA-PASIR-1KG',
+        name: 'Gula Pasir',
+        categoryId: 1,
+        categoryName: 'Bahan Utama',
+        unit: 'kg',
+        stock: 4,
+        minimum: 5,
+      ),
+      Item(
+        id: 3,
+        sku: 'MCH-TPG-MZNA-1KG',
+        name: 'Tepung Maizena',
+        categoryId: 1,
+        categoryName: 'Bahan Utama',
+        unit: 'kg',
+        stock: 5,
+        minimum: 3,
+      ),
+      Item(
+        id: 4,
+        sku: 'TOP-CKL-FILL-5KG',
+        name: 'Coklat Filling',
+        categoryId: 2,
+        categoryName: 'Topping & Isian',
+        unit: 'kg',
+        stock: 6.5,
+        minimum: 4,
+        expiryDate: dalam(5),
+      ),
+      Item(
+        id: 5,
+        sku: 'TOP-SEL-STRWB-1KG',
+        name: 'Selai Strawberry',
+        categoryId: 2,
+        categoryName: 'Topping & Isian',
+        unit: 'kg',
+        stock: 2,
+        minimum: 3,
+        expiryDate: dalam(-2),
+      ),
+      Item(
+        id: 6,
+        sku: 'TOP-NUT-JAR-350G',
+        name: 'Nutella Jar 350g',
+        categoryId: 2,
+        categoryName: 'Topping & Isian',
+        unit: 'gram',
+        stock: 700,
+        minimum: 1000,
+        expiryDate: dalam(40),
+      ),
+      Item(
+        id: 7,
+        sku: 'PCK-MKA-6A-PCK',
+        name: 'Mika 6A',
+        categoryId: 3,
+        categoryName: 'Packaging',
+        unit: 'pack',
+        stock: 25,
+        minimum: 20,
+      ),
+      Item(
+        id: 8,
+        sku: 'PCK-CUP-25ML-PCK',
+        name: 'Cup Mika 25ml',
+        categoryId: 3,
+        categoryName: 'Packaging',
+        unit: 'pack',
+        stock: 8,
+        minimum: 15,
+      ),
     ]);
   }
 
@@ -221,10 +326,50 @@ class InventoryStore extends ChangeNotifier {
         DateTime.now().subtract(Duration(hours: hours, minutes: minutes));
 
     _history.addAll([
-      StockRecord(id: 1, time: ago(1, 10), itemId: 7, itemName: 'Mika 6A', direction: StockDirection.keluar, quantity: 5, unit: 'pack', note: 'Packing pesanan', stockAfter: 25),
-      StockRecord(id: 2, time: ago(3), itemId: 4, itemName: 'Coklat Filling', direction: StockDirection.masuk, quantity: 5, unit: 'kg', note: 'Restock supplier', stockAfter: 6.5),
-      StockRecord(id: 3, time: ago(4, 20), itemId: 2, itemName: 'Gula Pasir', direction: StockDirection.keluar, quantity: 3, unit: 'kg', note: 'Produksi adonan', stockAfter: 4),
-      StockRecord(id: 4, time: ago(26), itemId: 1, itemName: 'Tepung Ketan Bola', direction: StockDirection.masuk, quantity: 10, unit: 'kg', note: 'Belanja grosir', stockAfter: 12),
+      StockRecord(
+        id: 1,
+        time: ago(1, 10),
+        itemId: 7,
+        itemName: 'Mika 6A',
+        direction: StockDirection.keluar,
+        quantity: 5,
+        unit: 'pack',
+        note: 'Packing pesanan',
+        stockAfter: 25,
+      ),
+      StockRecord(
+        id: 2,
+        time: ago(3),
+        itemId: 4,
+        itemName: 'Coklat Filling',
+        direction: StockDirection.masuk,
+        quantity: 5,
+        unit: 'kg',
+        note: 'Restock supplier',
+        stockAfter: 6.5,
+      ),
+      StockRecord(
+        id: 3,
+        time: ago(4, 20),
+        itemId: 2,
+        itemName: 'Gula Pasir',
+        direction: StockDirection.keluar,
+        quantity: 3,
+        unit: 'kg',
+        note: 'Produksi adonan',
+        stockAfter: 4,
+      ),
+      StockRecord(
+        id: 4,
+        time: ago(26),
+        itemId: 1,
+        itemName: 'Tepung Ketan Bola',
+        direction: StockDirection.masuk,
+        quantity: 10,
+        unit: 'kg',
+        note: 'Belanja grosir',
+        stockAfter: 12,
+      ),
     ]);
   }
 }
@@ -239,8 +384,7 @@ class InventoryScope extends InheritedNotifier<InventoryStore> {
   }) : super(notifier: store);
 
   static InventoryStore of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<InventoryScope>();
+    final scope = context.dependOnInheritedWidgetOfExactType<InventoryScope>();
     assert(scope != null, 'InventoryScope tidak ditemukan di atas widget ini.');
     return scope!.notifier!;
   }

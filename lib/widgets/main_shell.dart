@@ -4,6 +4,7 @@ import 'package:mochi_stok/features/home/home_page.dart';
 import 'package:mochi_stok/features/items/items_page.dart';
 import 'package:mochi_stok/features/reports/reports_page.dart';
 import 'package:mochi_stok/features/stock/stock_page.dart';
+import 'package:mochi_stok/widgets/cloud_nav_bar.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -50,18 +51,18 @@ class _MainShellState extends State<MainShell> {
   Widget _buildPage() {
     return switch (_selectedIndex) {
       0 => HomePage(
-          onViewAll: () => _goTo(3),
-          onRestock: (item) => setState(() {
-            _restockItemId = item.id;
-            _selectedIndex = 2;
-          }),
-        ),
+        onViewAll: () => _goTo(3),
+        onRestock: (item) => setState(() {
+          _restockItemId = item.id;
+          _selectedIndex = 2;
+        }),
+      ),
       1 => const ItemsPage(),
       2 => StockPage(
-          key: ValueKey(_restockItemId),
-          initialItemId: _restockItemId,
-          onSaved: () => _goTo(0),
-        ),
+        key: ValueKey(_restockItemId),
+        initialItemId: _restockItemId,
+        onSaved: () => _goTo(0),
+      ),
       _ => const ReportsPage(),
     };
   }
@@ -82,18 +83,18 @@ class _MainShellState extends State<MainShell> {
             ),
             child: Scaffold(
               body: _buildPage(),
-              bottomNavigationBar: NavigationBar(
+              bottomNavigationBar: CloudNavBar(
                 selectedIndex: _selectedIndex,
-                onDestinationSelected: _goTo,
-                backgroundColor: Colors.white,
-                indicatorColor: const Color(0xFFFFE6EB),
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                elevation: 0,
+                onSelected: _goTo,
                 destinations: [
                   for (final d in _destinations)
                     NavigationDestination(
                       icon: Icon(d.icon, size: 22),
-                      selectedIcon: Icon(d.selectedIcon, size: 22, color: MochiTheme.primary),
+                      selectedIcon: Icon(
+                        d.selectedIcon,
+                        size: 22,
+                        color: MochiTheme.primary,
+                      ),
                       label: d.label,
                     ),
                 ],

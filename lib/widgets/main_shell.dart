@@ -5,6 +5,7 @@ import 'package:mochi_stok/features/items/items_page.dart';
 import 'package:mochi_stok/features/reports/reports_page.dart';
 import 'package:mochi_stok/features/stock/stock_page.dart';
 import 'package:mochi_stok/widgets/cloud_nav_bar.dart';
+import 'package:mochi_stok/core/restock_nav.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -40,6 +41,22 @@ class _MainShellState extends State<MainShell> {
       selectedIcon: Icons.bar_chart,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Dipanggil dari lonceng notifikasi: buka tab Stok untuk bahan tertentu.
+    RestockNav.handler = (itemId) => setState(() {
+      _restockItemId = itemId;
+      _selectedIndex = 2;
+    });
+  }
+
+  @override
+  void dispose() {
+    RestockNav.handler = null;
+    super.dispose();
+  }
 
   void _goTo(int index) {
     setState(() {

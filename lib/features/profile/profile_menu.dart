@@ -2,10 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mochi_stok/features/auth/login_page.dart';
+import 'package:mochi_stok/core/alert_settings.dart';
 
 // Tombol titik 3: muncul menu Profil & Pengaturan.
 class ProfileMenuButton extends StatelessWidget {
   const ProfileMenuButton({super.key});
+
+  static const _red = Color(0xFFE53935);
+
+  Future<void> _logout(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Kamu akan kembali ke halaman login.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !context.mounted) return;
+
+    // Kembali ke login dan hapus semua halaman sebelumnya.
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +47,10 @@ class ProfileMenuButton extends StatelessWidget {
       offset: const Offset(0, 46),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) {
+        if (value == 'keluar') {
+          _logout(context);
+          return;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) =>
@@ -53,11 +89,21 @@ class ProfileMenuButton extends StatelessWidget {
             ],
           ),
         ),
+        PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'keluar',
+          child: Row(
+            children: [
+              Icon(Icons.logout, size: 20, color: _red),
+              SizedBox(width: 10),
+              Text('Keluar', style: TextStyle(color: _red)),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
-
 // ---------------------------------------------------------------- Profil
 
 class ProfilePage extends StatefulWidget {
@@ -290,79 +336,56 @@ class _ProfileRow extends StatelessWidget {
 
 // ------------------------------------------------------------ Pengaturan
 
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends State<SettingsPage> {
-  bool _lowStock = true;
-  bool _expiry = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _lowStock = prefs.getBool('set_low_stock') ?? true;
-      _expiry = prefs.getBool('set_expiry') ?? true;
-    });
-  }
-
-  Future<void> _save(String key, bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(key, value);
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          MochiCard(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: MochiTheme.expiry,
-                  title: const Text('Peringatan stok menipis'),
-                  value: _lowStock,
-                  onChanged: (v) {
-                    setState(() => _lowStock = v);
-                    _save('set_low_stock', v);
-                  },
+      body: ListenableBuilder(
+        listenable: AlertSettings.instance,
+        builder: (context, _) {
+          final s = AlertSettings.instance;
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              MochiCard(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: MochiTheme.expiry,
+                      title: const Text('Peringatan stok menipis'),
+                      subtitle: const Text('Tampil di lonceng notifikasi'),
+                      value: s.lowStock,
+                      onChanged: s.setLowStock,
+                    ),
+                    const Divider(color: MochiTheme.border, height: 1),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: MochiTheme.expiry,
+                      title: const Text('Peringatan kadaluarsa'),
+                      subtitle: const Text('Tampil di lonceng notifikasi'),
+                      value: s.expiry,
+                      onChanged: s.setExpiry,
+                    ),
+                    const Divider(color: MochiTheme.border, height: 1),
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.info_outline,
+                        color: MochiTheme.expiry,
+                      ),
+                      title: Text('Versi aplikasi'),
+                      trailing: Text('1.0.0'),
+                    ),
+                  ],
                 ),
-                const Divider(color: MochiTheme.border, height: 1),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: MochiTheme.expiry,
-                  title: const Text('Peringatan kadaluarsa'),
-                  value: _expiry,
-                  onChanged: (v) {
-                    setState(() => _expiry = v);
-                    _save('set_expiry', v);
-                  },
-                ),
-                const Divider(color: MochiTheme.border, height: 1),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.info_outline, color: MochiTheme.expiry),
-                  title: Text('Versi aplikasi'),
-                  trailing: Text('1.0.0'),
-                ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

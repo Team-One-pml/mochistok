@@ -6,6 +6,7 @@ import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 import 'package:mochi_stok/widgets/page_header.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
+import 'package:mochi_stok/features/home/stock_condition_chart.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, this.onViewAll, this.onRestock});
@@ -22,6 +23,19 @@ class HomePage extends StatelessWidget {
     final lowItems = store.lowStockItems;
     final expiring = store.expiringItems;
     final recent = store.history.take(3).toList();
+
+    // Tiap bahan dihitung sekali: kadaluarsa > menipis > aman.
+    final lowIds = lowItems.map((e) => e.id).toSet();
+    var aman = 0, menipis = 0, kadaluarsa = 0;
+    for (final item in store.items) {
+      if (item.kadaluarsa || item.segeraKadaluarsa) {
+        kadaluarsa++;
+      } else if (lowIds.contains(item.id)) {
+        menipis++;
+      } else {
+        aman++;
+      }
+    }
 
     // SafeArea mencegah konten tertutup status bar; ListView membuat halaman bisa digulir.
     return SafeArea(
@@ -66,6 +80,13 @@ class HomePage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          StockConditionChart(
+            // BARU
+            aman: aman, // BARU
+            menipis: menipis, // BARU
+            kadaluarsa: kadaluarsa, // BARU
+          ), // BARU
+          const SizedBox(height: 12), // BARU
           MochiCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

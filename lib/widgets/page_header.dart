@@ -32,7 +32,7 @@ class PageHeader extends StatelessWidget {
           left: -_sidePad,
           right: -_sidePad,
           top: -_topPad,
-          bottom: -12,
+          bottom: -8,
           child: const DecoratedBox(
             decoration: BoxDecoration(
               color: MochiTheme.expirySoft,
@@ -56,34 +56,37 @@ class PageHeader extends StatelessWidget {
               children: [
                 // Lingkaran dekoratif
                 const Positioned(
-                  right: -26,
-                  top: -30,
-                  child: _Bubble(size: 116, alpha: 0.5),
+                  right: -22,
+                  top: -26,
+                  child: _Bubble(size: 92, alpha: 0.5),
                 ),
                 const Positioned(
-                  right: 48,
-                  bottom: -38,
-                  child: _Bubble(size: 76, alpha: 0.35),
+                  right: 44,
+                  bottom: -32,
+                  child: _Bubble(size: 60, alpha: 0.35),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
                   child: Row(
                     children: [
                       if (icon != null) ...[
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                           child: Icon(
                             icon,
                             color: MochiTheme.primary,
-                            size: 22,
+                            size: 20,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                       ],
                       Expanded(
                         child: Column(
@@ -93,7 +96,7 @@ class PageHeader extends StatelessWidget {
                               title,
                               style: const TextStyle(
                                 color: MochiTheme.ink,
-                                fontSize: 22,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w800,
                                 height: 1.15,
                               ),

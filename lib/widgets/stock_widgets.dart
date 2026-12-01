@@ -169,17 +169,23 @@ class HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMasuk = record.direction == StockDirection.masuk;
     final qtyPrefix = isMasuk ? '+' : '-';
-    final qtyColor = isMasuk ? MochiTheme.success : MochiTheme.primary;
+    final qtyColor = isMasuk ? MochiTheme.success : const Color(0xFFE53935);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        // Hijau muda untuk masuk, merah muda untuk keluar.
+        color: isMasuk ? const Color(0xFFE6F6EC) : const Color(0xFFFDE8E8),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         children: [
           Container(
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: isMasuk ? MochiTheme.successSoft : MochiTheme.softPink,
+              color: Colors.white,
               shape: BoxShape.circle,
             ),
             child: Icon(

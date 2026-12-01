@@ -26,7 +26,13 @@ class StockConditionChart extends StatelessWidget {
       _Part('Kadaluarsa', kadaluarsa, MochiTheme.expiry),
     ];
 
-    return MochiCard(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD6F4F8), // cyan muda
+        border: Border.all(color: const Color(0xFF7FD3E0)),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         children: [
           SizedBox(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/features/profile/profile_menu.dart';
+import 'package:mochi_stok/features/notifications/notification_button.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({
@@ -116,6 +117,8 @@ class PageHeader extends StatelessWidget {
                         const SizedBox(width: 8),
                         trailing!,
                       ],
+                      const SizedBox(width: 8),
+                      const NotificationButton(),
                       const SizedBox(width: 8),
                       // Titik 3 selalu ada di setiap halaman.
                       const ProfileMenuButton(),

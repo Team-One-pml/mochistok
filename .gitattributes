@@ -1,0 +1,18 @@
+# Seragamkan line ending ke LF (sesuai hasil generate Flutter)
+* text=auto eol=lf
+
+# Khusus skrip Windows tetap memakai CRLF agar berjalan normal
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Tandai file biner agar tidak diubah oleh Git
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.jar binary
+*.keystore binary

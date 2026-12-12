@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/theme.dart';
 
-// Label kecil berwarna pink di atas kolom input (sama seperti halaman login).
+// Label kecil di atas kolom input; warna dapat disesuaikan per halaman.
 class FieldLabel extends StatelessWidget {
-  const FieldLabel(this.label, {super.key});
+  const FieldLabel(this.label, {super.key, this.color = MochiTheme.ink});
 
   final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -13,8 +14,8 @@ class FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 5),
       child: Text(
         label,
-        style: const TextStyle(
-          color: MochiTheme.primary,
+        style: TextStyle(
+          color: color,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
@@ -50,8 +51,8 @@ class MochiSegmented<T> extends StatelessWidget {
         onSelectionChanged: (selection) => onChanged(selection.first),
         style: SegmentedButton.styleFrom(
           foregroundColor: MochiTheme.muted,
-          selectedForegroundColor: MochiTheme.primary,
-          selectedBackgroundColor: MochiTheme.softPink,
+          selectedForegroundColor: MochiTheme.ink,
+          selectedBackgroundColor: MochiTheme.segmentSelectedPink,
           side: const BorderSide(color: MochiTheme.border),
           textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),

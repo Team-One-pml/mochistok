@@ -6,31 +6,14 @@ import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/models/stock_record.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 
-// Rentang tanggal yang ditampilkan di grafik.
-enum ReportChartRange { week, twoWeeks, month }
-
-// Grafik batang: jumlah transaksi masuk (hijau) dan keluar (pink) per hari.
+// Grafik batang dengan palet sage dan terracotta lembut.
 class ReportChart extends StatelessWidget {
   const ReportChart({super.key, required this.records, required this.range});
 
   final List<StockRecord> records;
-  final ReportChartRange range;
+  final DateTimeRange range;
 
   static const _weekday = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  static const _months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
   static const _short = [
     'Jan',
     'Feb',
@@ -50,21 +33,16 @@ class ReportChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final (start, days) = switch (range) {
-      ReportChartRange.week => (today.subtract(const Duration(days: 6)), 7),
-      ReportChartRange.twoWeeks => (
-        today.subtract(const Duration(days: 13)),
-        14,
-      ),
-      ReportChartRange.month => (DateTime(now.year, now.month, 1), now.day),
-    };
-
-    final subtitle = range == ReportChartRange.month
-        ? '${_months[now.month - 1]} ${now.year}'
-        : '${_fmt(start)} – ${_fmt(today)}';
+    final start = DateTime(
+      range.start.year,
+      range.start.month,
+      range.start.day,
+    );
+    final end = DateTime(range.end.year, range.end.month, range.end.day);
+    final days = end.difference(start).inDays + 1;
+    final subtitle = start == end
+        ? _fmt(start)
+        : '${_fmt(start)} – ${_fmt(end)}';
 
     // Hitung transaksi per hari.
     final masuk = List<int>.filled(days, 0);
@@ -111,7 +89,7 @@ class ReportChart extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(
-              color: MochiTheme.expiry,
+              color: MochiTheme.muted,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -211,7 +189,7 @@ class ReportChart extends StatelessWidget {
                             barRods: [
                               BarChartRodData(
                                 toY: masuk[i].toDouble(),
-                                color: MochiTheme.success,
+                                color: MochiTheme.chartIn,
                                 width: rodWidth,
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(4),
@@ -219,7 +197,7 @@ class ReportChart extends StatelessWidget {
                               ),
                               BarChartRodData(
                                 toY: keluar[i].toDouble(),
-                                color: MochiTheme.primary,
+                                color: MochiTheme.chartOut,
                                 width: rodWidth,
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(4),
@@ -237,9 +215,9 @@ class ReportChart extends StatelessWidget {
           const SizedBox(height: 10),
           const Row(
             children: [
-              _LegendDot(color: MochiTheme.success, label: 'Masuk'),
+              _LegendDot(color: MochiTheme.chartIn, label: 'Masuk'),
               SizedBox(width: 14),
-              _LegendDot(color: MochiTheme.primary, label: 'Keluar'),
+              _LegendDot(color: MochiTheme.chartOut, label: 'Keluar'),
             ],
           ),
         ],

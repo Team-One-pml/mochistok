@@ -68,7 +68,6 @@ class _MainShellState extends State<MainShell> {
   Widget _buildPage() {
     return switch (_selectedIndex) {
       0 => HomePage(
-        onViewAll: () => _goTo(3),
         onRestock: (item) => setState(() {
           _restockItemId = item.id;
           _selectedIndex = 2;
@@ -88,7 +87,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     // Di layar lebar (browser desktop) tampilan dibatasi seperti layar HP di tengah.
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F4),
+      backgroundColor: MochiTheme.canvas,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),

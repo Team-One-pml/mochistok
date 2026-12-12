@@ -17,27 +17,24 @@ class CloudNavBar extends StatelessWidget {
   final List<NavigationDestination> destinations;
   final NavigationDestinationLabelBehavior labelBehavior;
 
-  // Pink agak pekat untuk latar bar.
-  static const Color _bg = Color(0xFFF9A3B6);
-  // Warna tab yang tidak dipilih (cokelat tua kemerahan agar terbaca di pink).
-  static const Color _inactive = Color(0xFF5B1D2E);
+  static const Color _bg = Colors.white;
+  static const Color _inactive = Color(0xFF6F6266);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
         color: _bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(top: BorderSide(color: MochiTheme.outline)),
       ),
       child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         child: NavigationBarTheme(
           data: NavigationBarThemeData(
             height: 66,
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            indicatorColor: Colors.white,
+            indicatorColor: MochiTheme.softPink,
             overlayColor: WidgetStatePropertyAll(
               Colors.white.withValues(alpha: 0.25),
             ),

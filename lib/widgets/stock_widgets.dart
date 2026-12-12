@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/format.dart';
 import 'package:mochi_stok/core/theme.dart';
+import 'package:mochi_stok/widgets/ingredient_illustration.dart';
 import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/models/stock_record.dart';
 
@@ -46,9 +47,9 @@ class StockStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fg, bg) = switch (status) {
-      StockStatus.aman => (MochiTheme.success, MochiTheme.successSoft),
-      StockStatus.menipis => (MochiTheme.primary, MochiTheme.softPink),
-      StockStatus.habis => (Colors.white, MochiTheme.primary),
+      StockStatus.aman => (MochiTheme.ink, MochiTheme.successSoft),
+      StockStatus.menipis => (MochiTheme.ink, MochiTheme.honeySoft),
+      StockStatus.habis => (MochiTheme.ink, MochiTheme.expirySoft),
     };
     return StatusPill(label: status.label, foreground: fg, background: bg);
   }
@@ -79,14 +80,26 @@ class ExpiryPill extends StatelessWidget {
 
 // Satu baris item: nama, kategori, batas minimum, jumlah stok, status, dan bar stok.
 class ItemTile extends StatelessWidget {
-  const ItemTile({super.key, required this.item, this.onTap});
+  const ItemTile({
+    super.key,
+    required this.item,
+    this.onTap,
+    this.onEdit,
+    this.onDelete,
+  });
 
   final Item item;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final isOk = item.status == StockStatus.aman;
+    final stockColor = switch (item.status) {
+      StockStatus.aman => MochiTheme.chartSafe,
+      StockStatus.menipis => MochiTheme.chartLow,
+      StockStatus.habis => MochiTheme.chartOut,
+    };
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -96,6 +109,12 @@ class ItemTile extends StatelessWidget {
           children: [
             Row(
               children: [
+                IngredientIllustration(
+                  item: item,
+                  categoryName: item.categoryName,
+                  size: 42,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +144,7 @@ class ItemTile extends StatelessWidget {
                     Text(
                       formatQuantity(item.stock, item.unit),
                       style: TextStyle(
-                        color: isOk ? MochiTheme.ink : MochiTheme.primary,
+                        color: MochiTheme.ink,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -141,16 +160,45 @@ class ItemTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: item.progress,
-                minHeight: 4,
-                backgroundColor: MochiTheme.border,
-                valueColor: AlwaysStoppedAnimation(
-                  isOk ? MochiTheme.success : MochiTheme.primary,
+            Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: item.progress,
+                      minHeight: 4,
+                      backgroundColor: MochiTheme.border,
+                      valueColor: AlwaysStoppedAnimation(stockColor),
+                    ),
+                  ),
                 ),
-              ),
+                IconButton(
+                  key: ValueKey('edit-item-${item.id}'),
+                  tooltip: 'Edit ${item.name}',
+                  onPressed: onEdit,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                ),
+                IconButton(
+                  key: ValueKey('delete-item-${item.id}'),
+                  tooltip: 'Hapus ${item.name}',
+                  onPressed: onDelete,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  padding: EdgeInsets.zero,
+                  color: MochiTheme.expiry,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                ),
+              ],
             ),
           ],
         ),
@@ -161,38 +209,32 @@ class ItemTile extends StatelessWidget {
 
 // Satu baris riwayat pencatatan: arah (masuk/keluar), nama item, waktu, jumlah, dan sisa stok setelahnya.
 class HistoryTile extends StatelessWidget {
-  const HistoryTile({super.key, required this.record});
+  const HistoryTile({super.key, required this.record, this.item});
 
   final StockRecord record;
+  final Item? item;
 
   @override
   Widget build(BuildContext context) {
     final isMasuk = record.direction == StockDirection.masuk;
     final qtyPrefix = isMasuk ? '+' : '-';
-    final qtyColor = isMasuk ? MochiTheme.success : const Color(0xFFE53935);
+    final qtyColor = isMasuk ? MochiTheme.chartIn : MochiTheme.chartOut;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        // Hijau muda untuk masuk, merah muda untuk keluar.
-        color: isMasuk ? const Color(0xFFE6F6EC) : const Color(0xFFFDE8E8),
+        color: isMasuk ? const Color(0xFFF2F5F0) : const Color(0xFFF5F1ED),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isMasuk ? Icons.arrow_downward : Icons.arrow_upward,
-              size: 16,
-              color: qtyColor,
-            ),
+          IngredientIllustration(
+            item: item,
+            itemName: record.itemName,
+            categoryName: item?.categoryName ?? '',
+            illustrationKey: 'history-illustration-${record.id}',
+            size: 38,
           ),
           const SizedBox(width: 10),
           Expanded(

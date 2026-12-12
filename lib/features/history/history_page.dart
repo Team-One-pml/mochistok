@@ -10,13 +10,17 @@ class HistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final history = InventoryScope.of(context).history;
+    final store = InventoryScope.of(context);
+    final history = store.history;
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         children: [
-          PageHeader(title: 'Riwayat', subtitle: '${history.length} pencatatan'),
+          PageHeader(
+            title: 'Riwayat',
+            subtitle: '${history.length} pencatatan',
+          ),
           const SizedBox(height: 14),
           MochiCard(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
@@ -32,7 +36,11 @@ class HistoryPage extends StatelessWidget {
                   )
                 : Column(
                     children: withDividers([
-                      for (final record in history) HistoryTile(record: record),
+                      for (final record in history)
+                        HistoryTile(
+                          record: record,
+                          item: store.findById(record.itemId),
+                        ),
                     ]),
                   ),
           ),

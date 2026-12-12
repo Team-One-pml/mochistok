@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mochi_stok/widgets/app_notice.dart';
 import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/data/inventory_store.dart';
 import 'package:mochi_stok/features/items/item_form_sheet.dart';
+import 'package:mochi_stok/features/home/stock_condition_chart.dart';
 import 'package:mochi_stok/models/category.dart';
 import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
@@ -38,9 +40,7 @@ class _ItemsPageState extends State<ItemsPage> {
 
     if (!mounted || result == null) return;
     setState(() => _selectedCategoryId = result.$2);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(result.$1)));
+    AppNotice.show(context, result.$1);
   }
 
   Future<void> _dialogAddCategory(InventoryStore store) async {
@@ -48,7 +48,10 @@ class _ItemsPageState extends State<ItemsPage> {
     final newCat = await showDialog<Category?>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tambah Kategori Baru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Tambah Kategori Baru',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         content: TextField(
           controller: catController,
           autofocus: true,
@@ -80,6 +83,31 @@ class _ItemsPageState extends State<ItemsPage> {
     }
   }
 
+  Future<void> _confirmDelete(InventoryStore store, Item item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus bahan?'),
+        content: Text('"${item.name}" akan dihapus dari daftar bahan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: MochiTheme.expiry),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    store.deleteItem(item.id);
+    AppNotice.show(context, '"${item.name}" dihapus');
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = InventoryScope.of(context);
@@ -87,12 +115,26 @@ class _ItemsPageState extends State<ItemsPage> {
     final query = _query.trim().toLowerCase();
 
     final list = store.items.where((i) {
-      final matchCategory = _selectedCategoryId == null || i.categoryId == _selectedCategoryId;
-      final matchQuery = query.isEmpty ||
+      final matchCategory =
+          _selectedCategoryId == null || i.categoryId == _selectedCategoryId;
+      final matchQuery =
+          query.isEmpty ||
           i.name.toLowerCase().contains(query) ||
           i.sku.toLowerCase().contains(query);
       return matchCategory && matchQuery;
     }).toList();
+    var amanCount = 0;
+    var lowCount = 0;
+    var expiredCount = 0;
+    for (final item in list) {
+      if (item.kadaluarsa || item.segeraKadaluarsa) {
+        expiredCount++;
+      } else if (item.status != StockStatus.aman) {
+        lowCount++;
+      } else {
+        amanCount++;
+      }
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -109,7 +151,9 @@ class _ItemsPageState extends State<ItemsPage> {
           children: [
             const PageHeader(
               title: 'Bahan Baku',
-              subtitle: 'Manajemen persediaan bahan & kemasan mochi',
+              subtitle: 'Persediaan bahan & kemasan',
+              icon: Icons.inventory_2_outlined,
+              brandArt: true,
             ),
             const SizedBox(height: 14),
             // Baris Kategori Dinamis dengan tombol tambah kategori
@@ -149,9 +193,15 @@ class _ItemsPageState extends State<ItemsPage> {
             TextField(
               onChanged: (value) => setState(() => _query = value),
               decoration: const InputDecoration(
-                hintText: 'Cari nama bahan atau SKU...',
+                hintText: 'Cari bahan / SKU',
                 prefixIcon: Icon(Icons.search, size: 20),
               ),
+            ),
+            const SizedBox(height: 12),
+            StockConditionChart(
+              aman: amanCount,
+              menipis: lowCount,
+              kadaluarsa: expiredCount,
             ),
             const SizedBox(height: 12),
             MochiCard(
@@ -162,7 +212,10 @@ class _ItemsPageState extends State<ItemsPage> {
                       child: Center(
                         child: Text(
                           'Tidak ada bahan. Tekan + untuk menambah.',
-                          style: TextStyle(color: MochiTheme.muted, fontSize: 12),
+                          style: TextStyle(
+                            color: MochiTheme.muted,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     )
@@ -172,6 +225,8 @@ class _ItemsPageState extends State<ItemsPage> {
                           ItemTile(
                             item: item,
                             onTap: () => _openForm(store, item: item),
+                            onEdit: () => _openForm(store, item: item),
+                            onDelete: () => _confirmDelete(store, item),
                           ),
                       ]),
                     ),

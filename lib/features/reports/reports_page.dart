@@ -1,22 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mochi_stok/core/download_notifications.dart';
 import 'package:mochi_stok/core/report_export.dart';
 import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/data/inventory_store.dart';
 import 'package:mochi_stok/models/stock_record.dart';
+import 'package:mochi_stok/widgets/app_notice.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 import 'package:mochi_stok/widgets/page_header.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
 import 'package:mochi_stok/features/reports/report_chart.dart';
-
-enum ReportPeriod {
-  today('Hari ini'),
-  thisWeek('7 hari terakhir'),
-  thisMonth('Bulan ini'),
-  all('Semua');
-
-  const ReportPeriod(this.label);
-  final String label;
-}
 
 enum _ExportFormat { pdf, csv }
 
@@ -28,16 +22,34 @@ class ReportsPage extends StatefulWidget {
 }
 
 class _ReportsPageState extends State<ReportsPage> {
-  static const _defaultPeriod = ReportPeriod.thisMonth;
-
   final _search = TextEditingController();
   String _query = '';
-  ReportPeriod _period = _defaultPeriod;
+  late DateTimeRange _dateRange = _currentMonthRange();
   StockDirection? _direction; // null = semua arah
   int? _categoryId; // null = semua kategori
 
+  static DateTimeRange _currentMonthRange() {
+    final now = DateTime.now();
+    return DateTimeRange(
+      start: DateTime(now.year, now.month),
+      end: DateTime(now.year, now.month, now.day),
+    );
+  }
+
+  static DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  static String _formatDate(DateTime date) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year}';
+  }
+
+  String get _dateRangeLabel =>
+      '${_formatDate(_dateRange.start)} – ${_formatDate(_dateRange.end)}';
+
   bool get _hasFilter =>
-      _period != _defaultPeriod ||
+      _dateOnly(_dateRange.start) != _dateOnly(_currentMonthRange().start) ||
+      _dateOnly(_dateRange.end) != _dateOnly(_currentMonthRange().end) ||
       _direction != null ||
       _categoryId != null ||
       _query.isNotEmpty;
@@ -52,30 +64,44 @@ class _ReportsPageState extends State<ReportsPage> {
     _search.clear();
     setState(() {
       _query = '';
-      _period = _defaultPeriod;
+      _dateRange = _currentMonthRange();
       _direction = null;
       _categoryId = null;
     });
   }
 
-  bool _inPeriod(DateTime t) {
+  Future<void> _selectDateRange() async {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (_period) {
-      ReportPeriod.today =>
-        t.year == now.year && t.month == now.month && t.day == now.day,
-      // 7 hari terakhir, termasuk hari ini.
-      ReportPeriod.thisWeek => !t.isBefore(
-        today.subtract(const Duration(days: 6)),
-      ),
-      ReportPeriod.thisMonth => t.year == now.year && t.month == now.month,
-      ReportPeriod.all => true,
-    };
+    final today = _dateOnly(now);
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: _dateRange,
+      firstDate: DateTime(2000),
+      lastDate: today,
+      initialEntryMode: DatePickerEntryMode.calendar,
+      helpText: 'Pilih rentang tanggal',
+      cancelText: 'Batal',
+      confirmText: 'Terapkan',
+      saveText: 'Terapkan',
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _dateRange = DateTimeRange(
+        start: _dateOnly(picked.start),
+        end: _dateOnly(picked.end),
+      );
+    });
   }
 
-  List<StockRecord> _filter(InventoryStore store, {bool ignorePeriod = false}) {
+  bool _inPeriod(DateTime t) {
+    final date = _dateOnly(t);
+    return !date.isBefore(_dateRange.start) && !date.isAfter(_dateRange.end);
+  }
+
+  List<StockRecord> _filter(InventoryStore store) {
     return store.history.where((r) {
-      if (!ignorePeriod && !_inPeriod(r.time)) return false;
+      if (!_inPeriod(r.time)) return false;
       if (_direction != null && r.direction != _direction) return false;
       if (_categoryId != null) {
         final item = store.findById(r.itemId);
@@ -98,7 +124,7 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   String _filterLabel(InventoryStore store) {
-    final parts = <String>['Periode ${_period.label}'];
+    final parts = <String>['Periode $_dateRangeLabel'];
     if (_direction != null) {
       parts.add(
         'Arah ${_direction == StockDirection.masuk ? 'Masuk' : 'Keluar'}',
@@ -117,16 +143,6 @@ class _ReportsPageState extends State<ReportsPage> {
     return '${n.year}${two(n.month)}${two(n.day)}';
   }
 
-  void _snack(String text, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(text),
-        backgroundColor: error ? Colors.red : MochiTheme.success,
-      ),
-    );
-  }
-
   Future<void> _export(_ExportFormat format, InventoryStore store) async {
     final rows = [
       for (final r in _filter(store))
@@ -136,33 +152,72 @@ class _ReportsPageState extends State<ReportsPage> {
         ),
     ];
     final fileName = 'laporan-mochi-stock-${_stamp()}';
+    final formatLabel = format == _ExportFormat.pdf ? 'PDF' : 'CSV';
+    late final String location;
+    try {
+      final savedLocation = format == _ExportFormat.pdf
+          ? await exportReportPdf(
+              rows: rows,
+              filterLabel: _filterLabel(store),
+              fileName: fileName,
+            )
+          : await exportReportCsv(rows: rows, fileName: fileName);
+      if (savedLocation == null ||
+          savedLocation.startsWith('Something went wrong')) {
+        throw StateError('File tidak berhasil disimpan.');
+      }
+      location = savedLocation;
+    } catch (error) {
+      if (!mounted) return;
+      AppNotice.show(
+        context,
+        'Gagal mengekspor laporan: $error',
+        error: true,
+        duration: const Duration(seconds: 5),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    if (!DownloadNotifications.supportsNotifications) {
+      AppNotice.show(context, 'Laporan $formatLabel berhasil diekspor.');
+      return;
+    }
+
+    void openFile() {
+      unawaited(DownloadNotifications.openFile(location));
+    }
 
     try {
-      if (format == _ExportFormat.pdf) {
-        await exportReportPdf(
-          rows: rows,
-          filterLabel: _filterLabel(store),
-          fileName: fileName,
-        );
-      } else {
-        await exportReportCsv(rows: rows, fileName: fileName);
-      }
-      if (!mounted) return;
-      _snack(
-        'Laporan ${format == _ExportFormat.pdf ? 'PDF' : 'CSV'} berhasil diekspor.',
+      final notificationShown = await DownloadNotifications.showFileReady(
+        format: formatLabel,
+        fileLocation: location,
       );
-    } catch (e) {
       if (!mounted) return;
-      _snack('Gagal mengekspor laporan: $e', error: true);
+      AppNotice.show(
+        context,
+        notificationShown
+            ? 'Laporan $formatLabel tersimpan. Ketuk notifikasi sistem untuk membuka.'
+            : 'Laporan $formatLabel tersimpan, tetapi izin notifikasi belum aktif.',
+        error: !notificationShown,
+        actionLabel: 'Buka',
+        onAction: openFile,
+        duration: const Duration(seconds: 5),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AppNotice.show(
+        context,
+        'Laporan tersimpan, tetapi notifikasi gagal ditampilkan: $error',
+        error: true,
+        actionLabel: 'Buka',
+        onAction: openFile,
+        duration: const Duration(seconds: 5),
+      );
     }
   }
 
   void _openExportSheet(InventoryStore store, int count) {
-    if (count == 0) {
-      _snack('Tidak ada data untuk diekspor pada filter ini.', error: true);
-      return;
-    }
-
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -234,13 +289,16 @@ class _ReportsPageState extends State<ReportsPage> {
           // Judul + tombol ekspor
           PageHeader(
             title: 'Laporan',
-            subtitle: 'Rekap stok masuk dan keluar',
+            subtitle: 'Tren & riwayat stok',
             icon: Icons.bar_chart_rounded,
+            brandArt: true,
             trailing: FilledButton.icon(
               onPressed: () => _openExportSheet(store, filtered.length),
               icon: const Icon(Icons.file_download_outlined, size: 16),
               label: const Text('Ekspor'),
               style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFEDE7E3),
+                foregroundColor: MochiTheme.ink,
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 textStyle: const TextStyle(
@@ -259,7 +317,7 @@ class _ReportsPageState extends State<ReportsPage> {
             onChanged: (value) =>
                 setState(() => _query = value.trim().toLowerCase()),
             decoration: InputDecoration(
-              hintText: 'Cari nama bahan atau catatan',
+              hintText: 'Cari bahan / catatan',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.isEmpty
                   ? null
@@ -275,21 +333,35 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
           const SizedBox(height: 10),
 
-          // Periode
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final p in ReportPeriod.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(p.label),
-                      selected: _period == p,
-                      onSelected: (_) => setState(() => _period = p),
-                    ),
+          // Rentang tanggal
+          Tooltip(
+            message: 'Pilih rentang tanggal',
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('report-date-range-filter'),
+                onPressed: _selectDateRange,
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                label: Text(
+                  _dateRangeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  foregroundColor: MochiTheme.ink,
+                  side: const BorderSide(color: MochiTheme.outline),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-              ],
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -364,9 +436,9 @@ class _ReportsPageState extends State<ReportsPage> {
               child: TextButton.icon(
                 onPressed: _resetFilters,
                 icon: const Icon(Icons.restart_alt, size: 16),
-                label: const Text('Reset filter'),
+                label: const Text('Reset'),
                 style: TextButton.styleFrom(
-                  foregroundColor: MochiTheme.primary,
+                  foregroundColor: MochiTheme.muted,
                   textStyle: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -376,42 +448,23 @@ class _ReportsPageState extends State<ReportsPage> {
             ),
           const SizedBox(height: 12),
 
-          // Ringkasan
-          // Ringkasan: pita ungu selebar layar
-          Stack(
-            clipBehavior: Clip.none,
+          Row(
             children: [
-              Positioned(
-                left: -20,
-                right: -20,
-                top: 0,
-                bottom: 0,
-                child: Container(
-                  color: const Color(0xFFCDB9F3),
-                ), // ungu agak tua
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.arrow_downward,
+                  color: MochiTheme.chartIn,
+                  label: 'Stok masuk',
+                  value: totalMasuk,
+                ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _StatCard(
-                        icon: Icons.arrow_downward,
-                        color: MochiTheme.success,
-                        label: 'Stok masuk',
-                        value: totalMasuk,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _StatCard(
-                        icon: Icons.arrow_upward,
-                        color: MochiTheme.primary,
-                        label: 'Stok keluar',
-                        value: totalKeluar,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.arrow_upward,
+                  color: MochiTheme.chartOut,
+                  label: 'Stok keluar',
+                  value: totalKeluar,
                 ),
               ),
             ],
@@ -419,15 +472,7 @@ class _ReportsPageState extends State<ReportsPage> {
           const SizedBox(height: 22),
 
           // Grafik
-          ReportChart(
-            records: _filter(store, ignorePeriod: true),
-            range: switch (_period) {
-              ReportPeriod.today ||
-              ReportPeriod.thisWeek => ReportChartRange.week,
-              ReportPeriod.thisMonth => ReportChartRange.month,
-              ReportPeriod.all => ReportChartRange.twoWeeks,
-            },
-          ),
+          ReportChart(records: _filter(store), range: _dateRange),
           const SizedBox(height: 20),
 
           // Riwayat
@@ -471,7 +516,10 @@ class _ReportsPageState extends State<ReportsPage> {
                 : Column(
                     children: withDividers([
                       for (final record in filtered)
-                        HistoryTile(record: record),
+                        HistoryTile(
+                          record: record,
+                          item: store.findById(record.itemId),
+                        ),
                     ]),
                   ),
           ),
@@ -499,9 +547,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: MochiTheme.successSoft, // hijau muda
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: MochiTheme.success.withValues(alpha: 0.25)),
+        border: Border.all(color: MochiTheme.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,8 +570,8 @@ class _StatCard extends StatelessWidget {
               children: [
                 TextSpan(
                   text: '$value',
-                  style: const TextStyle(
-                    color: MochiTheme.ink,
+                  style: TextStyle(
+                    color: color,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),

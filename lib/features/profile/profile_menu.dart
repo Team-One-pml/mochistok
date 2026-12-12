@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/theme.dart';
+import 'package:mochi_stok/widgets/app_notice.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mochi_stok/features/auth/login_page.dart';
@@ -9,7 +10,7 @@ import 'package:mochi_stok/core/alert_settings.dart';
 class ProfileMenuButton extends StatelessWidget {
   const ProfileMenuButton({super.key});
 
-  static const _red = Color(0xFFE53935);
+  static const _red = MochiTheme.chartOut;
 
   Future<void> _logout(BuildContext context) async {
     final yes = await showDialog<bool>(
@@ -218,8 +219,7 @@ class _ProfilePageState extends State<ProfilePage> {
     await prefs.setString(_passKey, result);
     if (!mounted) return;
     setState(() => _password = result);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Password diperbarui')));
+    AppNotice.show(context, 'Password diperbarui');
   }
 
   @override

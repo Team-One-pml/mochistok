@@ -3,18 +3,24 @@ import 'package:mochi_stok/core/format.dart';
 import 'package:mochi_stok/core/theme.dart';
 import 'package:mochi_stok/data/inventory_store.dart';
 import 'package:mochi_stok/models/item.dart';
+import 'package:mochi_stok/models/stock_record.dart';
 import 'package:mochi_stok/widgets/mochi_card.dart';
+import 'package:mochi_stok/widgets/ingredient_illustration.dart';
 import 'package:mochi_stok/widgets/page_header.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
 import 'package:mochi_stok/features/home/stock_condition_chart.dart';
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key, this.onViewAll, this.onRestock});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key, this.onRestock});
 
-  // Callback ini diteruskan ke tombol "Semua" agar navigasi ditentukan oleh parent.
-  final VoidCallback? onViewAll;
-  // Dipanggil saat item di daftar "Perlu diisi ulang" diketuk.
   final ValueChanged<Item>? onRestock;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _showAllItems = false;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +28,7 @@ class HomePage extends StatelessWidget {
     final store = InventoryScope.of(context);
     final lowItems = store.lowStockItems;
     final expiring = store.expiringItems;
-    final recent = store.history.take(3).toList();
+    final summaryCategories = store.categories.take(3).toList();
 
     // Tiap bahan dihitung sekali: kadaluarsa > menipis > aman.
     final lowIds = lowItems.map((e) => e.id).toSet();
@@ -46,82 +52,61 @@ class HomePage extends StatelessWidget {
             title: 'Halo, Admin',
             subtitle: formatDateLong(DateTime.now()),
             icon: Icons.storefront_outlined,
+            brandArt: true,
           ),
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
-                child: _SummaryCard(
-                  count: '${store.items.length}',
-                  title: 'Bahan baku',
-                  isHighlighted: false,
+              for (
+                var index = 0;
+                index < summaryCategories.length;
+                index++
+              ) ...[
+                if (index > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final category = summaryCategories[index];
+                      final categoryItems = store.items
+                          .where((item) => item.categoryId == category.id)
+                          .toList();
+                      return _SummaryCard(
+                        title: category.name,
+                        count: '${categoryItems.length} jenis',
+                        categoryName: category.name,
+                        sampleItem: categoryItems.isEmpty
+                            ? null
+                            : categoryItems.first,
+                        illustrationKey: 'category-illustration-${category.id}',
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryCard(
-                  count: '${lowItems.length}',
-                  title: 'Stok menipis',
-                  // Kartu hanya menyala pink kalau memang ada yang menipis.
-                  isHighlighted: lowItems.isNotEmpty,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryCard(
-                  count: '${expiring.length}',
-                  title: 'Kadaluarsa',
-                  // Kartu menyala ungu muda kalau ada yang kadaluarsa / segera kadaluarsa.
-                  isHighlighted: expiring.isNotEmpty,
-                  foreground: MochiTheme.expiry,
-                  background: MochiTheme.expirySoft,
-                ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
           StockConditionChart(
-            // BARU
-            aman: aman, // BARU
-            menipis: menipis, // BARU
-            kadaluarsa: kadaluarsa, // BARU
-          ), // BARU
-          const SizedBox(height: 12), // BARU
-          MochiCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Perlu diisi ulang',
-                  style: TextStyle(
-                    color: MochiTheme.ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Divider(color: MochiTheme.border, height: 8),
-                if (lowItems.isEmpty)
-                  const _EmptyNote('Semua stok di atas batas minimum.')
-                else
-                  ...withDividers([
-                    for (final item in lowItems)
-                      ItemTile(
-                        item: item,
-                        onTap: onRestock == null
-                            ? null
-                            : () => onRestock!(item),
-                      ),
-                  ]),
-              ],
-            ),
+            aman: aman,
+            menipis: menipis,
+            kadaluarsa: kadaluarsa,
+          ),
+          const SizedBox(height: 12),
+          _InventoryMovementTable(
+            items: store.items,
+            history: store.history,
+            onItemTap: widget.onRestock,
+            showAllItems: _showAllItems,
+            onToggleShowAll: () {
+              setState(() => _showAllItems = !_showAllItems);
+            },
           ),
           if (expiring.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5EFFC), // ungu sangat muda
+                color: MochiTheme.expirySoft,
                 border: Border.all(
                   color: MochiTheme.expiry.withValues(alpha: 0.25),
                 ),
@@ -150,51 +135,6 @@ class HomePage extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          MochiCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Terakhir dicatat',
-                        style: TextStyle(
-                          color: MochiTheme.ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: onViewAll,
-                      style: TextButton.styleFrom(
-                        foregroundColor: MochiTheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text(
-                        'Semua',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(color: MochiTheme.border, height: 8),
-                if (recent.isEmpty)
-                  const _EmptyNote('Belum ada pencatatan stok.')
-                else
-                  ...withDividers([
-                    for (final record in recent) HistoryTile(record: record),
-                  ]),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -204,53 +144,335 @@ class HomePage extends StatelessWidget {
 // Kartu ringkasan dipisahkan menjadi widget agar bisa digunakan ulang dengan isi berbeda.
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
-    required this.count,
     required this.title,
-    required this.isHighlighted,
-    this.foreground = MochiTheme.primary,
-    this.background = MochiTheme.softPink,
+    required this.count,
+    required this.categoryName,
+    required this.sampleItem,
+    required this.illustrationKey,
   });
 
-  final String count;
   final String title;
-  final bool isHighlighted;
-  // Warna teks dan latar saat kartu menyala (default pink).
-  final Color foreground;
-  final Color background;
+  final String count;
+  final String categoryName;
+  final Item? sampleItem;
+  final String illustrationKey;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      height: 120,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        // Warna kartu berubah untuk menonjolkan informasi yang perlu diperhatikan.
-        color: isHighlighted ? background : Colors.white,
-        border: isHighlighted ? null : Border.all(color: MochiTheme.border),
-        borderRadius: BorderRadius.circular(13),
+        color: Colors.white,
+        border: Border.all(color: MochiTheme.outline),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: MochiTheme.ink.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            count,
-            style: TextStyle(
-              color: isHighlighted ? foreground : MochiTheme.ink,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              height: 1,
-            ),
+          IngredientIllustration(
+            item: sampleItem,
+            categoryName: categoryName,
+            size: 44,
+            illustrationKey: illustrationKey,
           ),
-          const SizedBox(height: 3),
-          Text(
-            title,
-            style: TextStyle(
-              color: isHighlighted ? foreground : MochiTheme.ink,
-              fontSize: 11,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: MochiTheme.ink,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                count,
+                style: const TextStyle(
+                  color: MochiTheme.ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _InventoryMovementTable extends StatelessWidget {
+  const _InventoryMovementTable({
+    required this.items,
+    required this.history,
+    required this.showAllItems,
+    required this.onToggleShowAll,
+    this.onItemTap,
+  });
+
+  final List<Item> items;
+  final List<StockRecord> history;
+  final bool showAllItems;
+  final VoidCallback onToggleShowAll;
+  final ValueChanged<Item>? onItemTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = <int, _MovementTotals>{};
+    for (final record in history) {
+      final itemTotals = totals.putIfAbsent(record.itemId, _MovementTotals.new);
+      if (record.direction == StockDirection.masuk) {
+        itemTotals.masuk += record.quantity;
+      } else {
+        itemTotals.keluar += record.quantity;
+      }
+    }
+
+    final visibleItems = showAllItems ? items : items.take(5).toList();
+    return MochiCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Pergerakan stok',
+            style: TextStyle(
+              color: MochiTheme.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          const _MovementTableHeader(),
+          const Divider(color: MochiTheme.outline, height: 8),
+          if (visibleItems.isEmpty)
+            const _EmptyNote('Belum ada bahan baku.')
+          else
+            for (var index = 0; index < visibleItems.length; index++) ...[
+              _MovementTableRow(
+                item: visibleItems[index],
+                totals: totals[visibleItems[index].id],
+                onTap: onItemTap == null
+                    ? null
+                    : () => onItemTap!(visibleItems[index]),
+              ),
+              if (index < visibleItems.length - 1)
+                const Divider(color: MochiTheme.outline, height: 1),
+            ],
+          if (items.length > 5)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onToggleShowAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: MochiTheme.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  showAllItems ? 'Tampilkan lebih sedikit' : 'Semua bahan',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MovementTotals {
+  double masuk = 0;
+  double keluar = 0;
+}
+
+class _MovementTableHeader extends StatelessWidget {
+  const _MovementTableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(
+          flex: 6,
+          child: Text(
+            'Nama bahan',
+            style: TextStyle(
+              color: MochiTheme.muted,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        for (final label in const ['Stok\nmasuk', 'Stok\nkeluar'])
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: MochiTheme.muted,
+                fontSize: 9,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        const Expanded(
+          flex: 3,
+          child: Text(
+            'Status',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: MochiTheme.muted,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MovementTableRow extends StatelessWidget {
+  const _MovementTableRow({
+    required this.item,
+    required this.totals,
+    this.onTap,
+  });
+
+  final Item item;
+  final _MovementTotals? totals;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = item.kadaluarsa
+        ? ('Kadaluarsa', MochiTheme.expiry)
+        : item.segeraKadaluarsa
+        ? ('Segera exp', MochiTheme.expiry)
+        : switch (item.status) {
+            StockStatus.aman => ('Aman', MochiTheme.success),
+            StockStatus.menipis => ('Menipis', MochiTheme.chartLow),
+            StockStatus.habis => ('Habis', MochiTheme.chartOut),
+          };
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 6,
+              child: Row(
+                children: [
+                  IngredientIllustration(
+                    item: item,
+                    categoryName: item.categoryName,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: MochiTheme.ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          item.unit,
+                          style: const TextStyle(
+                            color: MochiTheme.muted,
+                            fontSize: 9,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                totals == null ? '—' : formatNumber(totals!.masuk),
+                key: ValueKey('movement-in-${item.id}'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: MochiTheme.ink,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                totals == null ? '—' : formatNumber(totals!.keluar),
+                key: ValueKey('movement-out-${item.id}'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: MochiTheme.ink,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: MochiTheme.ink,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

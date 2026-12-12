@@ -1,9 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:mochi_stok/core/theme.dart';
-import 'package:mochi_stok/widgets/mochi_card.dart';
 
-// Donut kondisi stok: Aman (hijau), Menipis (pink), Kadaluarsa (ungu).
+// Donut kondisi stok memakai warna sage, pasir, dan taupe yang lembut.
 class StockConditionChart extends StatelessWidget {
   const StockConditionChart({
     super.key,
@@ -21,17 +20,24 @@ class StockConditionChart extends StatelessWidget {
     final total = aman + menipis + kadaluarsa;
 
     final parts = <_Part>[
-      _Part('Aman', aman, MochiTheme.success),
-      _Part('Menipis', menipis, MochiTheme.primary),
-      _Part('Kadaluarsa', kadaluarsa, MochiTheme.expiry),
+      _Part('Aman', aman, MochiTheme.chartSafe),
+      _Part('Menipis', menipis, MochiTheme.chartLow),
+      _Part('Kadaluarsa', kadaluarsa, MochiTheme.chartExpired),
     ];
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFD6F4F8), // cyan muda
-        border: Border.all(color: const Color(0xFF7FD3E0)),
+        color: Colors.white,
+        border: Border.all(color: MochiTheme.outline),
         borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A26332F),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [

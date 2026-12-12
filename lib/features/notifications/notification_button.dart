@@ -7,7 +7,7 @@ import 'package:mochi_stok/data/inventory_store.dart';
 import 'package:mochi_stok/models/item.dart';
 import 'package:mochi_stok/widgets/stock_widgets.dart';
 
-// Ikon lonceng + angka merah. Diketuk: muncul daftar peringatan.
+// Ikon lonceng + jumlah peringatan. Diketuk: muncul daftar peringatan.
 class NotificationButton extends StatefulWidget {
   const NotificationButton({super.key});
 
@@ -155,11 +155,11 @@ class _NotificationButtonState extends State<NotificationButton> {
                     ),
                   ),
                 if (expiring.isNotEmpty) ...[
-                  const _SectionTitle('Kadaluarsa', MochiTheme.expiry),
+                  const _SectionTitle('Kadaluarsa', MochiTheme.ink),
                   for (final item in expiring)
                     _AlertTile(
                       item: item,
-                      background: const Color(0xFFF5EFFC),
+                      background: MochiTheme.expirySoft,
                       detail:
                           '${item.categoryName} · Kadaluarsa ${item.expiryLabel}',
                       pill: ExpiryPill(item),
@@ -167,11 +167,11 @@ class _NotificationButtonState extends State<NotificationButton> {
                     ),
                 ],
                 if (low.isNotEmpty) ...[
-                  const _SectionTitle('Stok menipis', MochiTheme.primary),
+                  const _SectionTitle('Stok menipis', MochiTheme.ink),
                   for (final item in low)
                     _AlertTile(
                       item: item,
-                      background: const Color(0xFFFFF3F6),
+                      background: MochiTheme.honeySoft,
                       detail:
                           'Sisa ${formatQuantity(item.stock, item.unit)} · minimum ${formatQuantity(item.minimum, item.unit)}',
                       pill: StockStatusPill(item.status),

@@ -84,11 +84,15 @@ class _LoginPageState extends State<LoginPage>
         MaterialPageRoute<void>(builder: (_) => const MainShell()),
       );
     } else {
-      AppNotice.show(
-        context,
-        'Username atau password salah. (Gunakan: admin / admin123)',
-        error: true,
-      );
+      final usernameIsInvalid = username != 'admin';
+      final passwordIsInvalid = password != 'admin123';
+      final message = switch ((usernameIsInvalid, passwordIsInvalid)) {
+        (true, true) => 'Username dan password salah.',
+        (true, false) => 'Username salah.',
+        (false, true) => 'Password salah.',
+        (false, false) => 'Username atau password salah.',
+      };
+      AppNotice.show(context, message, error: true);
     }
   }
 

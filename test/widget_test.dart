@@ -90,6 +90,27 @@ void main() {
     expect(find.byTooltip('Tampilkan password'), findsOneWidget);
   });
 
+  testWidgets('shows which login credential is wrong', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'user-salah');
+    await tester.enterText(find.byType(TextFormField).at(1), 'admin123');
+    await tester.tap(find.text('Masuk'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Username salah.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'admin');
+    await tester.enterText(find.byType(TextFormField).at(1), 'password-salah');
+    await tester.tap(find.text('Masuk'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Password salah.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('ingredient illustrations match each stocked item', (
     WidgetTester tester,
   ) async {
